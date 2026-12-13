@@ -1,0 +1,33 @@
+# Codemagic builds a signed .ipa and uploads it to TestFlight.
+# Needs: an Apple Developer account, an App Store Connect API key added in
+# Codemagic (Teams > Integrations > App Store Connect) named "ASC key",
+# and the app record created in App Store Connect with the same bundle ID.
+workflows:
+  ios-release:
+    name: Panchapakshi TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: ASC key
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yourcompany.panchapakshi
+      xcode: latest
+    scripts:
+      - name: Generate project
+        script: brew install xcodegen && xcodegen generate
+      - name: Engine tests
+        script: swift test --package-path Packages/PanchapakshiCore
+      - name: Set up signing
+        script: xcode-project use-profiles
+      - name: Set build number
+        script: agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID") + 1))
+      - name: Build ipa
+        script: xcode-project build-ipa --project Panchapakshi.xcodeproj --scheme Panchapakshi
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

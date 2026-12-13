@@ -1,0 +1,36 @@
+# Builds an unsigned iPhone app file (.ipa) for personal use, with every Pro feature unlocked.
+# Install it on your own iPhone with Sideloadly (Windows or Mac) and your free Apple ID.
+# Run it from the Actions tab: "Personal iPhone app" -> Run workflow. The .ipa is attached to the run.
+name: Personal iPhone app
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build for iPhone (unsigned, personal build)
+        run: |
+          set -o pipefail
+          xcodebuild -project Panchapakshi.xcodeproj -scheme Panchapakshi \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) PERSONAL_BUILD' \
+            build | xcbeautify
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Panchapakshi.app Payload/
+          zip -qry Panchapakshi-personal.ipa Payload
+          ls -la Panchapakshi-personal.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Panchapakshi-personal-ipa
+          path: Panchapakshi-personal.ipa
+          retention-days: 30
